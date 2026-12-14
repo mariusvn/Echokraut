@@ -1,0 +1,14 @@
+﻿================================================================================
+ECHOKRAUT CHANGELOG
+v0.20.0.1
+================================================================================
+
+
+==============================================================================
+FEHLERBEHEBUNGEN
+==============================================================================
+
+[Sprechblasen] NPC-Sprechblasen werden wieder vertont
+  Mit "NPC-Sprechblasen vertonen" wurde jede Blase erkannt, aber nie gesprochen:
+  jede brach mit "Not on main thread!" im Log ab. Sprechblasen werden jetzt wie
+  Dialogfenster im Spiel-Thread verarbeitet.

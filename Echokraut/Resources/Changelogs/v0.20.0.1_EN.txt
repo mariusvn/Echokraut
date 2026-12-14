@@ -1,0 +1,14 @@
+﻿================================================================================
+ECHOKRAUT CHANGELOG
+v0.20.0.1
+================================================================================
+
+
+==============================================================================
+BUG FIXES
+==============================================================================
+
+[Bubbles] NPC speech bubbles are voiced again
+  With "Voice NPC bubbles" on, every bubble was found but never spoken: each one
+  failed with "Not on main thread!" in the log. Bubbles are now processed on
+  the game thread, like dialogue boxes.

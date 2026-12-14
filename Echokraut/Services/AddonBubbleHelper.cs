@@ -108,9 +108,7 @@ namespace Echokraut.Services
                         var bubbleInfo = new SpeechBubbleInfo(text, currentTime_mSec, speakerName);
 
                         // Capture native-pointer-derived data on the game thread *before* dispatching.
-                        // CreateObjectReference must run here while pActor is valid; the resulting
-                        // IGameObject wraps the pointer and is safe to access off-thread (returns
-                        // sentinel values once the actor despawns instead of crashing).
+                        // CreateObjectReference must run here while pActor is valid.
                         Dalamud.Game.ClientState.Objects.Types.IGameObject? actorObject = null;
                         var capturedText = text.ToString();
                         var capturedName = speakerName;
@@ -144,17 +142,8 @@ namespace Echokraut.Services
                             }
                         }
 
-                        // Push the heavy synchronous work (DB lookups, voice picking, SaveCharacter)
-                        // off the game thread. ProcessSpeechAsync → GetOrCreateNpcDataAsync is
-                        // declared async but has no real awaits, so it runs entirely on the calling
-                        // thread. In a busy area bubbles fire several times per second and the
-                        // accumulated DB I/O on the game thread freezes the client.
                         if (dispatch)
-                        {
-                            var lipsBaseId = pActor != null ? pActor->BaseId : 0;
-                            _ = _lipSync.HoldGameLipsWhile(capturedName.TextValue, lipsBaseId, eventId,
-                                () => Task.Run(() => _voiceProcessor.ProcessSpeechAsync(eventId, actorObject, capturedName, capturedText)));
-                        }
+                            _ = Dispatch(eventId, actorObject, capturedName, capturedText, pActor != null ? pActor->BaseId : 0);
                     }
                 }
             }
@@ -165,6 +154,17 @@ namespace Echokraut.Services
 
             return mOpenChatBubbleHook!.Original(pThis, pActor, pString, param3, attachmentPointID);
         }
+
+        /// <summary>
+        /// Processes a bubble on the calling (game) thread, like Talk and BattleTalk do.
+        /// ProcessSpeechAsync reads the speaker's IGameObject (ObjectKind, BaseId, customize data), and
+        /// Dalamud throws "Not on main thread!" for those reads anywhere else: the former Task.Run
+        /// dispatch made every bubble fail before it was voiced.
+        /// </summary>
+        internal Task<bool> Dispatch(EKEventId eventId, Dalamud.Game.ClientState.Objects.Types.IGameObject? actor,
+            SeString name, string text, uint lipsBaseId)
+            => _lipSync.HoldGameLipsWhile(name.TextValue, lipsBaseId, eventId,
+                () => _voiceProcessor.ProcessSpeechAsync(eventId, actor, name, text));
 
         public void Dispose()
         {
